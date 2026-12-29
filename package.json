@@ -1,0 +1,30 @@
+{
+  "name": "branch-diff-viewer",
+  "version": "1.0.0",
+  "description": "Zero-dependency local Git branch diff viewer with level-by-level folder picker and worktree diff support",
+  "main": "server.js",
+  "bin": {
+    "branch-diff-viewer": "./server.js",
+    "bdv": "./server.js"
+  },
+  "files": [
+    "server.js",
+    "public",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "git",
+    "diff",
+    "branch",
+    "viewer",
+    "cli",
+    "local"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

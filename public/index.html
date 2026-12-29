@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Branch Diff Viewer</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg-panel: #161b22;
+      --bg-elevated: #1c2128;
+      --bg-hover: #21262d;
+      --bg-active: #1f3a5f;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --text-dim: #6e7681;
+      --accent: #58a6ff;
+      --accent-hover: #79c0ff;
+      --add-bg: rgba(46, 160, 67, 0.16);
+      --add-gutter: rgba(46, 160, 67, 0.25);
+      --add-word: rgba(46, 160, 67, 0.42);
+      --add-text: #3fb950;
+      --del-bg: rgba(248, 81, 73, 0.16);
+      --del-gutter: rgba(248, 81, 73, 0.25);
+      --del-word: rgba(248, 81, 73, 0.42);
+      --del-text: #f85149;
+      --mod-text: #d29922;
+      --ren-text: #a371f7;
+      --hunk-bg: rgba(56, 139, 253, 0.12);
+      --hunk-text: #79c0ff;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    html[data-theme="light"] {
+      --bg: #ffffff;
+      --bg-panel: #f6f8fa;
+      --bg-elevated: #ffffff;
+      --bg-hover: #eaeef2;
+      --bg-active: #ddf4ff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --text-dim: #8c959f;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+      --add-bg: #e6ffec;
+      --add-gutter: #ccffd8;
+      --add-word: #abf2bc;
+      --add-text: #1a7f37;
+      --del-bg: #ffebe9;
+      --del-gutter: #ffd7d5;
+      --del-word: #ff818266;
+      --del-text: #cf222e;
+      --mod-text: #9a6700;
+      --ren-text: #8250df;
+      --hunk-bg: #ddf4ff;
+      --hunk-text: #0969da;
+      --shadow: 0 12px 32px rgba(31, 35, 40, 0.18);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.01em;
+      padding-right: 6px;
+      white-space: nowrap;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #3fb950, #58a6ff);
+    }
+
+    .input-group {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 240px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .input-group:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+    }
+
+    .input-label {
+      padding: 0 8px;
+      color: var(--text-muted);
+      font-size: 11px;
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      height: 30px;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .input-group input {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      border: none;
+      background: transparent;
+      padding: 0 10px;
+      outline: none;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .subpath-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      min-height: 30px;
+      flex-wrap: wrap;
+      position: relative;
+    }
+
+    .subpath-bar-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 2px;
+      user-select: none;
+    }
+
+    .crumb-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      position: relative;
+    }
+
+    .crumb-sep {
+      color: var(--text-dim);
+      font-size: 12px;
+      user-select: none;
+    }
+
+    .crumb-btn {
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .crumb-btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border);
+    }
+
+    .crumb-btn.active {
+      background: var(--bg-active);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .crumb-btn.next-btn {
+      border: 1px dashed var(--border);
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 11px;
+    }
+
+    .crumb-btn.next-btn:hover:not(:disabled) {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--bg-active);
+    }
+
+    .crumb-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .dir-dropdown {
+      position: fixed;
+      z-index: 60;
+      width: 280px;
+      max-height: 340px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .dir-dropdown.open {
+      display: flex;
+    }
+
+    .dir-dropdown-head {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dir-dropdown-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .dir-dropdown-list {
+      overflow-y: auto;
+      padding: 4px;
+      flex: 1;
+    }
+
+    .dir-opt {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .dir-opt:hover {
+      background: var(--bg-hover);
+    }
+
+    .dir-opt.selected {
+      background: var(--bg-active);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dir-opt-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .change-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(210, 153, 34, 0.18);
+      color: var(--mod-text);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .subpath-manual-input {
+      height: 22px;
+      width: 240px;
+      padding: 0 7px;
+      border-radius: 4px;
+      border: 1px solid var(--accent);
+      background: var(--bg-elevated);
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--text-dim);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-sm {
+      height: 24px;
+      padding: 0 8px;
+      font-size: 11px;
+      border-radius: 5px;
+    }
+
+    .btn-toggle.active {
+      background: var(--bg-active);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .worktree-chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .worktree-chk:hover {
+      background: var(--bg-hover);
+      border-color: var(--text-dim);
+    }
+
+    .worktree-chk.active {
+      background: var(--bg-active);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .worktree-chk input {
+      margin: 0;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+
+    .wt-badge {
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(56, 139, 253, 0.16);
+      color: var(--accent);
+      font-family: var(--sans);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    select.ctrl {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      outline: none;
+      max-width: 240px;
+    }
+
+    select.ctrl:focus {
+      border-color: var(--accent);
+    }
+
+    .branch-pick {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .commit-pick-btn {
+      height: 30px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 11px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+
+    .commit-pick-btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .commit-pick-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .commit-pick-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .commit-pick-row:last-child {
+      border-bottom: none;
+    }
+
+    .commit-pick-row:hover {
+      background: var(--bg-hover);
+    }
+
+    .commit-pick-ref {
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: var(--bg-active);
+      color: var(--accent);
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+
+    .commit-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .branch-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .spacer { flex: 1; }
+
+    /* Stats bar */
+    .statsbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab {
+      padding: 3px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      background: transparent;
+      font-weight: 500;
+    }
+
+    .tab:hover { color: var(--text); background: var(--bg-hover); }
+    .tab.active {
+      color: var(--text);
+      background: var(--bg-panel);
+      border-color: var(--border);
+    }
+
+    .stat-add { color: var(--add-text); font-weight: 600; font-family: var(--mono); }
+    .stat-del { color: var(--del-text); font-weight: 600; font-family: var(--mono); }
+    .stat-muted { color: var(--text-muted); }
+    .mono { font-family: var(--mono); }
+
+    /* Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sidebar {
+      width: 310px;
+      min-width: 220px;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .resizer {
+      width: 4px;
+      cursor: col-resize;
+      background: transparent;
+      flex-shrink: 0;
+      margin-left: -2px;
+      z-index: 2;
+    }
+
+    .resizer:hover { background: var(--accent); opacity: 0.5; }
+
+    .sidebar-controls {
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    .chip-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .chip.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--bg-active);
+      font-weight: 600;
+    }
+
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+
+    .dir-row {
+      padding: 4px 10px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-family: var(--mono);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .dir-row:hover { background: var(--bg-hover); color: var(--text); }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      font-size: 12px;
+    }
+
+    .file-row:hover { background: var(--bg-hover); }
+    .file-row.active {
+      background: var(--bg-active);
+      border-left-color: var(--accent);
+    }
+
+    .status-badge {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--mono);
+      flex-shrink: 0;
+    }
+
+    .status-A { color: var(--add-text); background: var(--add-bg); }
+    .status-M { color: var(--mod-text); background: rgba(210, 153, 34, 0.16); }
+    .status-D { color: var(--del-text); background: var(--del-bg); }
+    .status-R, .status-C { color: var(--ren-text); background: rgba(163, 113, 247, 0.16); }
+
+    .file-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .file-dir {
+      color: var(--text-dim);
+      font-size: 11px;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-nums {
+      display: flex;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    /* Main viewer */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    .diff-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .diff-filepath {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .diff-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 0;
+    }
+
+    .empty-state {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      gap: 10px;
+      padding: 32px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      font-size: 32px;
+      opacity: 0.4;
+    }
+
+    /* Diff Table */
+    table.diff-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      table-layout: fixed;
+    }
+
+    table.diff-table td {
+      padding: 0 8px;
+      vertical-align: top;
+      white-space: pre;
+    }
+
+    table.diff-table td.code {
+      white-space: pre-wrap;
+      word-break: break-all;
+      padding-left: 10px;
+    }
+
+    td.ln {
+      width: 50px;
+      text-align: right;
+      color: var(--text-dim);
+      user-select: none;
+      padding-right: 8px;
+      border-right: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
+
+    td.sig {
+      width: 18px;
+      text-align: center;
+      padding: 0 2px !important;
+      user-select: none;
+      font-weight: 700;
+    }
+
+    tr.hunk-row td {
+      background: var(--hunk-bg);
+      color: var(--hunk-text);
+      padding: 5px 10px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-weight: 500;
+    }
+
+    tr.add td.code, tr.add td.sig { background: var(--add-bg); }
+    tr.add td.ln { background: var(--add-gutter); color: var(--add-text); }
+    tr.add td.sig { color: var(--add-text); }
+
+    tr.del td.code, tr.del td.sig { background: var(--del-bg); }
+    tr.del td.ln { background: var(--del-gutter); color: var(--del-text); }
+    tr.del td.sig { color: var(--del-text); }
+
+    tr.meta td { color: var(--text-muted); font-style: italic; background: var(--bg-panel); }
+
+    tr.split-row td.split-empty { background: var(--bg-panel); opacity: 0.55; }
+    tr.split-row td.add-cell { background: var(--add-bg); }
+    tr.split-row td.add-ln { background: var(--add-gutter); color: var(--add-text); }
+    tr.split-row td.del-cell { background: var(--del-bg); }
+    tr.split-row td.del-ln { background: var(--del-gutter); color: var(--del-text); }
+    tr.split-row td.mid-border { border-left: 1px solid var(--border); }
+
+    mark.w-add {
+      background: var(--add-word);
+      color: inherit;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+    mark.w-del {
+      background: var(--del-word);
+      color: inherit;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+
+    /* Commits view */
+    .commits-view {
+      padding: 14px;
+      max-width: 980px;
+    }
+
+    .commit-item {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      background: var(--bg-panel);
+    }
+
+    .commit-hash {
+      font-family: var(--mono);
+      color: var(--accent);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .commit-subject { flex: 1; font-weight: 500; }
+    .commit-meta { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+
+    /* Error / Alert */
+    .alert {
+      margin: 12px 14px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(248, 81, 73, 0.45);
+      background: rgba(248, 81, 73, 0.12);
+      color: var(--del-text);
+      font-size: 12px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 78vh;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px;
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .browse-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .browse-item:hover { background: var(--bg-hover); }
+
+    .repo-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--add-bg);
+      color: var(--add-text);
+      font-family: var(--sans);
+      font-weight: 600;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.18s;
+      pointer-events: none;
+      z-index: 80;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .kbd {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="bar-row">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Branch Diff Viewer</span>
+      </div>
+
+      <div class="input-group" title="输入任意本地 Git 仓库路径（或仓库内的子文件夹路径）">
+        <span class="input-label">文件夹</span>
+        <input id="repoInput" type="text" placeholder="/path/to/repo 或仓库内子目录..." autocomplete="off" spellcheck="false" />
+      </div>
+
+      <button class="btn" id="browseBtn" title="浏览本地文件夹">浏览...</button>
+      <button class="btn btn-primary" id="loadRepoBtn">加载仓库</button>
+
+      <select class="ctrl" id="recentSelect" title="最近打开的文件夹" style="max-width:170px;">
+        <option value="">最近打开</option>
+      </select>
+
+      <button class="btn" id="themeBtn" title="切换深色/浅色主题">🌓</button>
+    </div>
+
+    <div class="subpath-bar" id="subpathBar">
+      <span class="subpath-bar-label">子目录筛选</span>
+      <div id="subpathCrumbs" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;min-width:0;">
+        <span class="stat-muted" style="font-size:11px;">加载仓库后可逐级选择子目录</span>
+      </div>
+      <input id="subpathInput" class="subpath-manual-input" type="text" placeholder="输入子目录路径后回车..." style="display:none;" autocomplete="off" spellcheck="false" />
+      <select class="ctrl" id="recentSubpathSelect" title="当前仓库最近查看过的子目录" style="display:none;height:22px;font-size:11px;max-width:190px;padding:0 6px;">
+        <option value="">最近子目录</option>
+      </select>
+      <button class="btn btn-sm" id="subpathManualBtn" title="手动输入或粘贴子目录路径" style="display:none;">手动输入</button>
+      <button class="btn btn-sm" id="subpathClearBtn" title="清空子目录筛选，查看全部文件" style="display:none;">✕ 清空</button>
+    </div>
+
+    <div class="bar-row">
+      <div class="branch-pick">
+        <span class="branch-label">Base</span>
+        <select class="ctrl" id="baseSelect"><option value="">选择基准分支</option></select>
+        <button class="commit-pick-btn" id="baseCommitBtn" title="输入或选择任意 Commit ID 作为 Base" disabled># Commit</button>
+      </div>
+
+      <button class="btn btn-sm" id="swapBtn" title="互换 Base 与 Target 分支">⇄ 互换</button>
+
+      <div class="branch-pick">
+        <span class="branch-label">Target</span>
+        <select class="ctrl" id="targetSelect"><option value="">选择目标分支</option></select>
+        <button class="commit-pick-btn" id="targetCommitBtn" title="输入或选择任意 Commit ID 作为 Target" disabled># Commit</button>
+      </div>
+
+      <select class="ctrl" id="modeSelect" title="对比模式">
+        <option value="triple">三点 diff (base...target · Merge-base)</option>
+        <option value="double">两点 diff (base..target · 直接对比)</option>
+      </select>
+
+      <button class="btn btn-toggle" id="wsBtn" title="忽略空白字符变化 (-w)">忽略空白</button>
+
+      <label class="worktree-chk" id="worktreeLabel" title="勾选后同时包含当前工作区与暂存区的修改，以及未追踪的新文件">
+        <input type="checkbox" id="worktreeChk" />
+        <span>含工作区</span>
+      </label>
+
+      <select class="ctrl" id="contextSelect" title="Diff 上下文行数">
+        <option value="3">上下文 3 行</option>
+        <option value="8">上下文 8 行</option>
+        <option value="20">上下文 20 行</option>
+        <option value="999">完整上下文</option>
+      </select>
+
+      <button class="btn btn-primary" id="compareBtn" disabled>对比</button>
+      <button class="btn" id="refreshBtn" title="重新加载分支与差异" disabled>刷新</button>
+
+      <div class="spacer"></div>
+      <span class="stat-muted" id="repoMeta"></span>
+    </div>
+  </header>
+
+  <div class="statsbar" id="statsBar" style="display:none;">
+    <div class="tabs">
+      <button class="tab active" data-tab="files" id="tabFiles">更改文件 (<span id="statFileCount">0</span>)</button>
+      <button class="tab" data-tab="commits" id="tabCommits">提交记录 (<span id="statCommitCount">0</span>)</button>
+    </div>
+    <span class="stat-add" id="statAdd">+0</span>
+    <span class="stat-del" id="statDel">-0</span>
+    <span class="stat-muted mono" id="mergeBaseInfo"></span>
+    <div class="spacer"></div>
+    <span class="stat-muted">快捷键: <span class="kbd">j</span>/<span class="kbd">k</span> 切文件 · <span class="kbd">/</span> 搜索</span>
+    <button class="btn btn-sm" id="copyFullDiffBtn">复制全部 Diff</button>
+  </div>
+
+  <div id="errorBox" class="alert" style="display:none;"></div>
+
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-controls">
+        <input id="fileSearch" class="search-input" type="text" placeholder="筛选文件名或路径..." />
+        <div class="chip-row">
+          <button class="chip active" data-status="ALL">全部</button>
+          <button class="chip" data-status="A">新增 A</button>
+          <button class="chip" data-status="M">修改 M</button>
+          <button class="chip" data-status="D">删除 D</button>
+          <button class="chip" data-status="R">重命名 R</button>
+          <div class="spacer"></div>
+          <button class="btn btn-sm btn-toggle active" id="viewTreeBtn" title="按目录树分组">树</button>
+          <button class="btn btn-sm btn-toggle" id="viewFlatBtn" title="平铺列表">平</button>
+        </div>
+      </div>
+      <div class="file-list" id="fileList">
+        <div class="empty-state" style="padding:20px;">
+          <div>加载仓库并选择两个分支后查看文件列表</div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="resizer" id="resizer"></div>
+
+    <main class="main">
+      <div class="diff-header" id="diffHeader" style="display:none;">
+        <span class="status-badge" id="diffStatus">M</span>
+        <span class="diff-filepath" id="diffFilePath"></span>
+        <span class="file-nums" id="diffFileNums"></span>
+        <div class="spacer"></div>
+        <button class="btn btn-sm btn-toggle active" id="modeUnifiedBtn">Unified</button>
+        <button class="btn btn-sm btn-toggle" id="modeSplitBtn">Split</button>
+        <button class="btn btn-sm" id="copyPathBtn">复制路径</button>
+        <button class="btn btn-sm" id="copyFileDiffBtn">复制 Diff</button>
+      </div>
+
+      <div class="diff-scroll" id="diffContainer">
+        <div class="empty-state">
+          <div class="empty-icon">⎇</div>
+          <div><strong>选择一个本地文件夹开始对比</strong></div>
+          <div style="max-width:460px;">输入任意 Git 仓库路径，或者直接输入仓库内的子文件夹路径（会自动识别仓库根目录并过滤到该目录）。</div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Folder Browse Modal -->
+<div class="modal-backdrop" id="browseModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span>选择文件夹</span>
+      <div class="spacer"></div>
+      <button class="btn btn-sm" id="browseCloseBtn">关闭</button>
+    </div>
+    <div style="display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--bg);">
+      <button class="btn btn-sm" id="browseUpBtn">↑ 上一级</button>
+      <input id="browsePathInput" class="search-input mono" style="flex:1;" />
+      <button class="btn btn-sm" id="browseGoBtn">前往</button>
+    </div>
+    <div class="modal-body" id="browseList"></div>
+    <div class="modal-footer">
+      <span class="stat-muted" id="browseStatus"></span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn" id="browseSelectCurrentBtn">使用当前目录</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="dir-dropdown" id="dirDropdown">
+  <div class="dir-dropdown-head">
+    <input id="dirDropdownSearch" class="search-input" type="text" placeholder="搜索当前层子目录..." autocomplete="off" />
+    <div class="dir-dropdown-meta">
+      <span id="dirDropdownPath" class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+        <input type="checkbox" id="dirOnlyChanged" />
+        <span>仅有变更</span>
+      </label>
+    </div>
+  </div>
+  <div class="dir-dropdown-list" id="dirDropdownList"></div>
+</div>
+
+<!-- Commit Picker Modal -->
+<div class="modal-backdrop" id="commitModal">
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-header">
+      <span id="commitModalTitle">选择 Commit</span>
+      <div class="spacer"></div>
+      <button class="btn btn-sm" id="commitCloseBtn">关闭</button>
+    </div>
+    <div style="display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--bg);flex-wrap:wrap;">
+      <input id="commitInput" class="search-input mono" style="flex:1;min-width:220px;" placeholder="直接输入 Commit ID（如 45e935a / HEAD~2）..." autocomplete="off" spellcheck="false" />
+      <button class="btn btn-primary btn-sm" id="commitUseInputBtn" style="height:28px;padding:0 12px;">使用</button>
+    </div>
+    <div style="display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--bg-panel);align-items:center;">
+      <input id="commitSearchInput" class="search-input" style="flex:1;" placeholder="搜索提交信息或 hash..." autocomplete="off" />
+      <select class="ctrl" id="commitScopeSelect" style="height:28px;font-size:11px;">
+        <option value="__ALL__">全部分支</option>
+        <option value="HEAD">当前分支 (HEAD)</option>
+      </select>
+    </div>
+    <div class="modal-body" id="commitPickList" style="padding:0;"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORAGE_RECENT = 'bdv_recent_repos';
+  const STORAGE_RECENT_SUBPATHS = 'bdv_recent_subpaths'; // { [repoRoot]: string[] }
+  const STORAGE_LAST_SESSION = 'bdv_last_session';     // { repo, subpath, base, target, mode, ignoreWhitespace, context }
+  const STORAGE_LAST_BROWSE = 'bdv_last_browse_dir';
+  const STORAGE_THEME = 'bdv_theme';
+
+  const state = {
+    repo: null,           // { root, name, currentBranch, localBranches, remoteBranches, tags }
+    subpath: '',
+    base: '',
+    target: '',
+    mode: 'triple',
+    ignoreWhitespace: false,
+    includeWorktree: false,
+    context: 3,
+    compareResult: null,  // { files, commits, stats, mergeBase }
+    selectedFile: null,
+    selectedDiff: null,
+    diffView: 'unified',  // 'unified' | 'split'
+    listView: 'tree',     // 'tree' | 'flat'
+    statusFilter: 'ALL',
+    search: '',
+    activeTab: 'files',
+    collapsedDirs: new Set(),
+    browseCurrent: '',
+    browseParent: null,
+    dirDropdownOpen: false,
+    dirDropdownParent: '',
+    dirDropdownCurrentName: '',
+    dirDropdownItems: [],
+    commitModalRole: 'base', // 'base' | 'target'
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function showError(msg) {
+    const box = $('errorBox');
+    if (!msg) {
+      box.style.display = 'none';
+      box.textContent = '';
+      return;
+    }
+    box.textContent = msg;
+    box.style.display = 'block';
+  }
+
+  async function api(path) {
+    const res = await fetch(path);
+    const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    if (!res.ok) throw new Error(data.error || `请求失败 (${res.status})`);
+    return data;
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function readJsonStorage(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJsonStorage(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Ignore quota / storage errors
+    }
+  }
+
+  function loadRecent() {
+    const raw = readJsonStorage(STORAGE_RECENT, []);
+    // Backward compatible with old string[] format
+    return Array.isArray(raw)
+      ? raw
+          .map((item) => (typeof item === 'string' ? { root: item, subpath: '', base: '', target: '', updatedAt: 0 } : item))
+          .filter((item) => item && item.root)
+      : [];
+  }
+
+  function saveRecent(repoPath, extra = {}) {
+    const prev = loadRecent().find((x) => x.root === repoPath) || {};
+    const entry = {
+      root: repoPath,
+      subpath: extra.subpath !== undefined ? extra.subpath : (prev.subpath || ''),
+      base: extra.base !== undefined ? extra.base : (prev.base || ''),
+      target: extra.target !== undefined ? extra.target : (prev.target || ''),
+      updatedAt: Date.now(),
+    };
+    const list = loadRecent().filter((x) => x.root !== repoPath);
+    list.unshift(entry);
+    writeJsonStorage(STORAGE_RECENT, list.slice(0, 15));
+    renderRecent();
+  }
+
+  function renderRecent() {
+    const sel = $('recentSelect');
+    const list = loadRecent();
+    sel.innerHTML = '<option value="">最近打开</option>';
+    for (const item of list) {
+      const opt = document.createElement('option');
+      opt.value = item.root;
+      const parts = item.root.split('/').filter(Boolean);
+      const repoLabel = parts.slice(-2).join('/') || item.root;
+      opt.textContent = item.subpath ? `${repoLabel}  /${item.subpath}` : repoLabel;
+      opt.title = [
+        item.root,
+        item.subpath ? `子目录: ${item.subpath}` : '',
+        item.base && item.target ? `分支: ${item.base} ↔ ${item.target}` : '',
+      ].filter(Boolean).join('\n');
+      sel.appendChild(opt);
+    }
+  }
+
+  function loadRecentSubpaths(repoRoot) {
+    if (!repoRoot) return [];
+    const map = readJsonStorage(STORAGE_RECENT_SUBPATHS, {});
+    return Array.isArray(map[repoRoot]) ? map[repoRoot] : [];
+  }
+
+  function saveRecentSubpath(repoRoot, subpath) {
+    if (!repoRoot || !subpath) return;
+    const map = readJsonStorage(STORAGE_RECENT_SUBPATHS, {});
+    const list = (Array.isArray(map[repoRoot]) ? map[repoRoot] : []).filter((p) => p !== subpath);
+    list.unshift(subpath);
+    map[repoRoot] = list.slice(0, 12);
+    writeJsonStorage(STORAGE_RECENT_SUBPATHS, map);
+    renderRecentSubpaths();
+  }
+
+  function renderRecentSubpaths() {
+    const sel = $('recentSubpathSelect');
+    if (!state.repo) {
+      sel.style.display = 'none';
+      return;
+    }
+    const list = loadRecentSubpaths(state.repo.root);
+    if (!list.length) {
+      sel.style.display = 'none';
+      return;
+    }
+    sel.style.display = 'inline-block';
+    sel.innerHTML = '<option value="">最近子目录</option>';
+    for (const p of list) {
+      const opt = document.createElement('option');
+      opt.value = p;
+      opt.textContent = p;
+      opt.title = p;
+      if (p === state.subpath) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+
+  function saveLastSession() {
+    if (!state.repo) return;
+    writeJsonStorage(STORAGE_LAST_SESSION, {
+      repo: state.repo.root,
+      subpath: state.subpath || '',
+      base: state.base || $('baseSelect').value || '',
+      target: state.target || $('targetSelect').value || '',
+      mode: state.mode || $('modeSelect').value || 'triple',
+      ignoreWhitespace: !!state.ignoreWhitespace,
+      includeWorktree: !!state.includeWorktree,
+      context: state.context || 3,
+    });
+    saveRecent(state.repo.root, {
+      subpath: state.subpath || '',
+      base: state.base || $('baseSelect').value || '',
+      target: state.target || $('targetSelect').value || '',
+    });
+  }
+
+  function loadLastSession() {
+    return readJsonStorage(STORAGE_LAST_SESSION, null);
+  }
+
+  function populateBranchSelect(sel, repo, preferred) {
+    sel.innerHTML = '';
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = '选择分支/Tag';
+    sel.appendChild(empty);
+
+    const addGroup = (label, items) => {
+      if (!items.length) return;
+      const og = document.createElement('optgroup');
+      og.label = label;
+      for (const item of items) {
+        const opt = document.createElement('option');
+        opt.value = item.name;
+        opt.textContent = item.date ? `${item.name}  (${item.date})` : item.name;
+        og.appendChild(opt);
+      }
+      sel.appendChild(og);
+    };
+
+    addGroup('本地分支', repo.localBranches || []);
+    addGroup('远程分支', repo.remoteBranches || []);
+    addGroup('Tags', repo.tags || []);
+
+    if (preferred) {
+      if (!Array.from(sel.options).some((o) => o.value === preferred)) {
+        ensureCustomRefOption(sel, preferred);
+      }
+      sel.value = preferred;
+    }
+  }
+
+  function ensureCustomRefOption(sel, ref) {
+    if (!ref) return;
+    const existing = Array.from(sel.options).find((o) => o.value === ref);
+    if (existing) return;
+    let group = sel.querySelector('optgroup[data-custom="1"]');
+    if (!group) {
+      group = document.createElement('optgroup');
+      group.label = 'Commit / 自定义';
+      group.dataset.custom = '1';
+      sel.insertBefore(group, sel.children[1] || null);
+    }
+    const opt = document.createElement('option');
+    opt.value = ref;
+    opt.textContent = ref.length > 12 && /^[0-9a-fA-F]+$/.test(ref) ? `# ${ref.slice(0, 10)}` : `# ${ref}`;
+    opt.title = ref;
+    group.appendChild(opt);
+  }
+
+  function setRefValue(role, ref) {
+    const clean = (ref || '').trim();
+    if (!clean) return;
+    if (clean.startsWith('-')) return showError(`非法的 Commit / 引用名称: ${clean}`);
+    const sel = role === 'base' ? $('baseSelect') : $('targetSelect');
+    ensureCustomRefOption(sel, clean);
+    sel.value = clean;
+    if (role === 'base') state.base = clean;
+    else state.target = clean;
+    $('compareBtn').disabled = !($('baseSelect').value && $('targetSelect').value);
+    saveLastSession();
+    if (state.repo && $('baseSelect').value && $('targetSelect').value) {
+      runCompare();
+    }
+  }
+
+  function guessDefaultBranches(repo, initBase, initTarget) {
+    const allNames = new Set([
+      ...(repo.localBranches || []).map((b) => b.name),
+      ...(repo.remoteBranches || []).map((b) => b.name),
+      ...(repo.tags || []).map((t) => t.name),
+    ]);
+
+    let target = initTarget || repo.currentBranch || '';
+    if (!target || target === 'HEAD' || (!initTarget && !allNames.has(target))) {
+      target = repo.localBranches?.[0]?.name || repo.remoteBranches?.[0]?.name || '';
+    }
+
+    let base = initBase || '';
+    if (!base) {
+      const candidates = ['main', 'master', 'develop', 'dev', 'origin/main', 'origin/master'];
+      base = candidates.find((c) => allNames.has(c) && c !== target) || '';
+      if (!base) {
+        base = (repo.localBranches || []).find((b) => b.name !== target)?.name ||
+               (repo.remoteBranches || []).find((b) => b.name !== target)?.name || target;
+      }
+    }
+
+    return { base, target };
+  }
+
+  async function loadRepo(rawPath, initBase = '', initTarget = '', initSubpath = null) {
+    const p = (rawPath || $('repoInput').value || '').trim();
+    if (!p) return showError('请输入文件夹路径');
+
+    showError('');
+    $('loadRepoBtn').disabled = true;
+    try {
+      const info = await api(`/api/repo?path=${encodeURIComponent(p)}`);
+      state.repo = info;
+      const resolvedSubpath = initSubpath !== null ? initSubpath : (info.subpath || '');
+      state.subpath = resolvedSubpath;
+      $('repoInput').value = info.root;
+      $('subpathInput').value = state.subpath;
+      $('subpathManualBtn').style.display = 'inline-flex';
+      renderSubpathCrumbs();
+      renderRecentSubpaths();
+      closeDirDropdown();
+      $('repoMeta').textContent = `当前分支: ${info.currentBranch || 'detached'} · ${(info.localBranches || []).length} 个本地分支`;
+      if (state.subpath) saveRecentSubpath(info.root, state.subpath);
+
+      const { base, target } = guessDefaultBranches(info, initBase, initTarget);
+      state.base = base;
+      state.target = target;
+      populateBranchSelect($('baseSelect'), info, base);
+      populateBranchSelect($('targetSelect'), info, target);
+      saveLastSession();
+
+      $('compareBtn').disabled = !(state.base && state.target);
+      $('refreshBtn').disabled = false;
+      $('baseCommitBtn').disabled = false;
+      $('targetCommitBtn').disabled = false;
+
+      if (state.base && state.target && state.base !== state.target) {
+        await runCompare();
+      } else {
+        state.compareResult = null;
+        $('statsBar').style.display = 'none';
+        $('diffHeader').style.display = 'none';
+        $('fileList').innerHTML = '<div class="empty-state" style="padding:20px;">请选择不同的 Base 与 Target 分支后点击「对比」</div>';
+        $('diffContainer').innerHTML = '<div class="empty-state"><div class="empty-icon">⎇</div><div>已加载仓库 <strong>' + escapeHtml(info.name) + '</strong>，请选择要对比的两个分支</div></div>';
+      }
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      $('loadRepoBtn').disabled = false;
+    }
+  }
+
+  async function runCompare(preserveSelected = false) {
+    if (!state.repo) return;
+    state.base = $('baseSelect').value;
+    state.target = $('targetSelect').value;
+    state.mode = $('modeSelect').value;
+    $('subpathInput').value = state.subpath;
+    renderSubpathCrumbs();
+
+    if (!state.base || !state.target) {
+      return showError('请选择 Base 分支和 Target 分支');
+    }
+
+    showError('');
+    $('compareBtn').disabled = true;
+    const prevPath = preserveSelected ? state.selectedFile?.path : null;
+
+    try {
+      const qs = new URLSearchParams({
+        repo: state.repo.root,
+        base: state.base,
+        target: state.target,
+        mode: state.mode,
+        subpath: state.subpath,
+        ignoreWhitespace: state.ignoreWhitespace ? '1' : '0',
+        includeWorktree: state.includeWorktree ? '1' : '0',
+      });
+      const data = await api(`/api/compare?${qs.toString()}`);
+      state.compareResult = data;
+      saveLastSession();
+
+      $('statsBar').style.display = 'flex';
+      $('statFileCount').textContent = data.stats.fileCount;
+      $('statCommitCount').textContent = data.stats.commitCount;
+      $('statAdd').textContent = `+${data.stats.additions}`;
+      $('statDel').textContent = `-${data.stats.deletions}`;
+      const mbText = data.mergeBase ? `merge-base ${data.mergeBase.slice(0, 7)}` : '';
+      $('mergeBaseInfo').textContent = data.includeWorktree
+        ? (mbText ? `${mbText} · 含工作区` : '含工作区')
+        : mbText;
+
+      renderFileList();
+
+      if (state.activeTab === 'commits') {
+        renderCommits();
+      } else {
+        const filtered = getFilteredFiles();
+        const nextFile = (prevPath && filtered.find((f) => f.path === prevPath)) || filtered[0] || null;
+        if (nextFile) {
+          await selectFile(nextFile);
+        } else {
+          state.selectedFile = null;
+          state.selectedDiff = null;
+          $('diffHeader').style.display = 'none';
+          $('diffContainer').innerHTML = '<div class="empty-state"><div class="empty-icon">✓</div><div>没有发现任何更改</div></div>';
+        }
+      }
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      $('compareBtn').disabled = false;
+    }
+  }
+
+  function getFilteredFiles() {
+    if (!state.compareResult) return [];
+    const q = state.search.trim().toLowerCase();
+    return state.compareResult.files.filter((f) => {
+      if (state.statusFilter !== 'ALL') {
+        if (state.statusFilter === 'R') {
+          if (f.status !== 'R' && f.status !== 'C') return false;
+        } else if (f.status !== state.statusFilter) return false;
+      }
+      if (q) {
+        const target = `${f.path} ${f.oldPath || ''}`.toLowerCase();
+        if (!target.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function createFileRow(f, displayName, showDir, indent = 0) {
+    const row = document.createElement('div');
+    row.className = 'file-row' + (state.selectedFile?.path === f.path ? ' active' : '');
+    row.style.paddingLeft = `${10 + indent * 14}px`;
+    row.dataset.path = f.path;
+    row.title = f.oldPath ? `${f.oldPath} → ${f.path}` : f.path;
+
+    const badge = document.createElement('span');
+    badge.className = `status-badge status-${f.status}`;
+    badge.textContent = f.status;
+
+    const nameWrap = document.createElement('div');
+    nameWrap.className = 'file-name';
+    nameWrap.textContent = displayName;
+    if (showDir) {
+      const idx = f.path.lastIndexOf('/');
+      if (idx > 0) {
+        const d = document.createElement('span');
+        d.className = 'file-dir';
+        d.textContent = f.path.slice(0, idx);
+        nameWrap.appendChild(d);
+      }
+    }
+
+    const nums = document.createElement('div');
+    nums.className = 'file-nums';
+    if (f.binary) {
+      nums.innerHTML = '<span class="stat-muted">BIN</span>';
+    } else {
+      if (f.additions) nums.innerHTML += `<span class="stat-add">+${f.additions}</span>`;
+      if (f.deletions) nums.innerHTML += `<span class="stat-del">-${f.deletions}</span>`;
+    }
+
+    row.appendChild(badge);
+    row.appendChild(nameWrap);
+    if (f.untracked) {
+      const wt = document.createElement('span');
+      wt.className = 'wt-badge';
+      wt.textContent = '未追踪';
+      wt.title = '工作区新增的未追踪文件';
+      row.appendChild(wt);
+    }
+    row.appendChild(nums);
+    row.onclick = () => {
+      if (state.activeTab !== 'files') setTab('files');
+      selectFile(f);
+    };
+    return row;
+  }
+
+  function renderFileList() {
+    const listEl = $('fileList');
+    const files = getFilteredFiles();
+    listEl.innerHTML = '';
+
+    if (!files.length) {
+      listEl.innerHTML = '<div class="empty-state" style="padding:20px;">无匹配文件</div>';
+      return;
+    }
+
+    if (state.listView === 'flat') {
+      for (const f of files) {
+        const baseName = f.path.split('/').pop();
+        listEl.appendChild(createFileRow(f, baseName, true, 0));
+      }
+      return;
+    }
+
+    // Group by directory path (compact directory view)
+    const groups = new Map();
+    for (const f of files) {
+      const idx = f.path.lastIndexOf('/');
+      const dir = idx > 0 ? f.path.slice(0, idx) : '/';
+      if (!groups.has(dir)) groups.set(dir, []);
+      groups.get(dir).push(f);
+    }
+
+    const sortedDirs = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b));
+    for (const dir of sortedDirs) {
+      const collapsed = state.collapsedDirs.has(dir);
+      const dirRow = document.createElement('div');
+      dirRow.className = 'dir-row';
+      dirRow.textContent = `${collapsed ? '▸' : '▾'} ${dir}`;
+      dirRow.onclick = () => {
+        if (collapsed) state.collapsedDirs.delete(dir);
+        else state.collapsedDirs.add(dir);
+        renderFileList();
+      };
+      listEl.appendChild(dirRow);
+
+      if (!collapsed) {
+        for (const f of groups.get(dir)) {
+          const name = f.path.split('/').pop();
+          listEl.appendChild(createFileRow(f, name, false, 1));
+        }
+      }
+    }
+  }
+
+  function highlightActiveFileRow() {
+    const rows = document.querySelectorAll('.file-row');
+    for (const r of rows) {
+      const active = r.dataset.path === state.selectedFile?.path;
+      r.classList.toggle('active', active);
+      if (active) r.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  async function selectFile(file) {
+    state.selectedFile = file;
+    highlightActiveFileRow();
+
+    $('diffHeader').style.display = 'flex';
+    const badge = $('diffStatus');
+    badge.className = `status-badge status-${file.status}`;
+    badge.textContent = file.status;
+    $('diffFilePath').textContent = file.oldPath ? `${file.oldPath}  →  ${file.path}` : file.path;
+    $('diffFileNums').innerHTML =
+      (file.untracked ? '<span class="wt-badge" style="margin-right:4px;">工作区未追踪</span>' : '') +
+      (file.binary
+        ? '<span class="stat-muted">Binary file</span>'
+        : `<span class="stat-add">+${file.additions}</span><span class="stat-del">-${file.deletions}</span>`);
+
+    $('diffContainer').innerHTML = '<div class="empty-state">加载 Diff 中...</div>';
+
+    try {
+      const qs = new URLSearchParams({
+        repo: state.repo.root,
+        base: state.base,
+        target: state.target,
+        mode: state.mode,
+        file: file.path,
+        oldFile: file.oldPath || '',
+        ignoreWhitespace: state.ignoreWhitespace ? '1' : '0',
+        includeWorktree: state.includeWorktree ? '1' : '0',
+        untracked: file.untracked ? '1' : '0',
+        context: String(state.context),
+      });
+      const data = await api(`/api/diff?${qs.toString()}`);
+      if (state.selectedFile?.path !== file.path) return;
+      state.selectedDiff = data;
+      renderDiff();
+    } catch (err) {
+      $('diffContainer').innerHTML = `<div class="alert">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Lightweight inline word diff highlight for paired del/add lines
+  function computeInlineDiff(oldText, newText) {
+    if (oldText.length > 400 || newText.length > 400) {
+      return { oldHtml: escapeHtml(oldText), newHtml: escapeHtml(newText) };
+    }
+    let start = 0;
+    const minLen = Math.min(oldText.length, newText.length);
+    while (start < minLen && oldText[start] === newText[start]) start++;
+
+    let oldEnd = oldText.length;
+    let newEnd = newText.length;
+    while (oldEnd > start && newEnd > start && oldText[oldEnd - 1] === newText[newEnd - 1]) {
+      oldEnd--;
+      newEnd--;
+    }
+
+    const oldMid = oldText.slice(start, oldEnd);
+    const newMid = newText.slice(start, newEnd);
+    if (!oldMid && !newMid) {
+      return { oldHtml: escapeHtml(oldText), newHtml: escapeHtml(newText) };
+    }
+
+    return {
+      oldHtml:
+        escapeHtml(oldText.slice(0, start)) +
+        (oldMid ? `<mark class="w-del">${escapeHtml(oldMid)}</mark>` : '') +
+        escapeHtml(oldText.slice(oldEnd)),
+      newHtml:
+        escapeHtml(newText.slice(0, start)) +
+        (newMid ? `<mark class="w-add">${escapeHtml(newMid)}</mark>` : '') +
+        escapeHtml(newText.slice(newEnd)),
+    };
+  }
+
+  function pairHunkLines(lines) {
+    const pairs = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (line.type === 'context' || line.type === 'meta') {
+        pairs.push({ left: line, right: line, kind: line.type });
+        i++;
+        continue;
+      }
+      if (line.type === 'del') {
+        const dels = [];
+        const adds = [];
+        while (i < lines.length && lines[i].type === 'del') dels.push(lines[i++]);
+        while (i < lines.length && lines[i].type === 'add') adds.push(lines[i++]);
+        const max = Math.max(dels.length, adds.length);
+        for (let k = 0; k < max; k++) {
+          const left = dels[k] || null;
+          const right = adds[k] || null;
+          let oldHtml = left ? escapeHtml(left.content) : '';
+          let newHtml = right ? escapeHtml(right.content) : '';
+          if (left && right) {
+            const hl = computeInlineDiff(left.content, right.content);
+            oldHtml = hl.oldHtml;
+            newHtml = hl.newHtml;
+          }
+          pairs.push({ left, right, oldHtml, newHtml, kind: 'change' });
+        }
+        continue;
+      }
+      if (line.type === 'add') {
+        pairs.push({ left: null, right: line, oldHtml: '', newHtml: escapeHtml(line.content), kind: 'change' });
+        i++;
+      }
+    }
+    return pairs;
+  }
+
+  function renderDiff() {
+    const container = $('diffContainer');
+    const diff = state.selectedDiff;
+    if (!diff) return;
+
+    if (diff.isBinary) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">📦</div><div>二进制文件，无法显示文本 Diff</div></div>';
+      return;
+    }
+
+    if (!diff.hunks.length) {
+      const hint = state.selectedFile?.status === 'R'
+        ? '纯重命名文件（内容未改变）'
+        : '无内容差异（可能是权限变更或忽略空白后无差异）';
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">ℹ</div><div>${hint}</div></div>`;
+      return;
+    }
+
+    let html = '';
+    if (diff.truncated) {
+      html += '<div class="alert">该文件 Diff 超过 2MB，仅显示前 2MB 内容。</div>';
+    }
+
+    if (state.diffView === 'unified') {
+      html += '<table class="diff-table"><colgroup><col style="width:50px"><col style="width:50px"><col style="width:20px"><col></colgroup><tbody>';
+      for (const hunk of diff.hunks) {
+        html += `<tr class="hunk-row"><td colspan="4">${escapeHtml(hunk.header)}</td></tr>`;
+        let i = 0;
+        const lines = hunk.lines;
+        while (i < lines.length) {
+          const line = lines[i];
+          if (line.type === 'context') {
+            html += `<tr><td class="ln">${line.oldNum}</td><td class="ln">${line.newNum}</td><td class="sig"> </td><td class="code">${escapeHtml(line.content)}</td></tr>`;
+            i++;
+          } else if (line.type === 'meta') {
+            html += `<tr class="meta"><td colspan="4">${escapeHtml(line.content)}</td></tr>`;
+            i++;
+          } else if (line.type === 'del') {
+            const dels = [];
+            const adds = [];
+            while (i < lines.length && lines[i].type === 'del') dels.push(lines[i++]);
+            while (i < lines.length && lines[i].type === 'add') adds.push(lines[i++]);
+            const delHtmls = dels.map((d) => escapeHtml(d.content));
+            const addHtmls = adds.map((a) => escapeHtml(a.content));
+            const pairCount = Math.min(dels.length, adds.length);
+            for (let k = 0; k < pairCount; k++) {
+              const hl = computeInlineDiff(dels[k].content, adds[k].content);
+              delHtmls[k] = hl.oldHtml;
+              addHtmls[k] = hl.newHtml;
+            }
+            for (let k = 0; k < dels.length; k++) {
+              html += `<tr class="del"><td class="ln">${dels[k].oldNum}</td><td class="ln"></td><td class="sig">-</td><td class="code">${delHtmls[k]}</td></tr>`;
+            }
+            for (let k = 0; k < adds.length; k++) {
+              html += `<tr class="add"><td class="ln"></td><td class="ln">${adds[k].newNum}</td><td class="sig">+</td><td class="code">${addHtmls[k]}</td></tr>`;
+            }
+          } else {
+            html += `<tr class="add"><td class="ln"></td><td class="ln">${line.newNum}</td><td class="sig">+</td><td class="code">${escapeHtml(line.content)}</td></tr>`;
+            i++;
+          }
+        }
+      }
+      html += '</tbody></table>';
+    } else {
+      // Split view
+      html += '<table class="diff-table"><colgroup><col style="width:46px"><col style="width:calc(50% - 46px)"><col style="width:46px"><col style="width:calc(50% - 46px)"></colgroup><tbody>';
+      for (const hunk of diff.hunks) {
+        html += `<tr class="hunk-row"><td colspan="4">${escapeHtml(hunk.header)}</td></tr>`;
+        const pairs = pairHunkLines(hunk.lines);
+        for (const p of pairs) {
+          if (p.kind === 'context') {
+            const c = escapeHtml(p.left.content);
+            html += `<tr class="split-row"><td class="ln">${p.left.oldNum}</td><td class="code">${c}</td><td class="ln mid-border">${p.left.newNum}</td><td class="code">${c}</td></tr>`;
+          } else if (p.kind === 'meta') {
+            html += `<tr class="meta"><td colspan="4">${escapeHtml(p.left.content)}</td></tr>`;
+          } else {
+            const lCls = p.left ? 'del-cell' : 'split-empty';
+            const lLnCls = p.left ? 'del-ln' : 'split-empty';
+            const rCls = p.right ? 'add-cell' : 'split-empty';
+            const rLnCls = p.right ? 'add-ln' : 'split-empty';
+            html += `<tr class="split-row">` +
+              `<td class="ln ${lLnCls}">${p.left ? p.left.oldNum : ''}</td>` +
+              `<td class="code ${lCls}">${p.oldHtml}</td>` +
+              `<td class="ln mid-border ${rLnCls}">${p.right ? p.right.newNum : ''}</td>` +
+              `<td class="code ${rCls}">${p.newHtml}</td>` +
+              `</tr>`;
+          }
+        }
+      }
+      html += '</tbody></table>';
+    }
+
+    container.innerHTML = html;
+    container.scrollTop = 0;
+  }
+
+  function renderCommits() {
+    $('diffHeader').style.display = 'none';
+    const commits = state.compareResult?.commits || [];
+    if (!commits.length) {
+      $('diffContainer').innerHTML = '<div class="empty-state"><div class="empty-icon">✓</div><div>无新增提交记录（base..target）</div></div>';
+      return;
+    }
+    let html = '<div class="commits-view">';
+    html += `<div class="stat-muted" style="margin-bottom:10px;">显示 <code>${escapeHtml(state.base)}..${escapeHtml(state.target)}</code> 的最近 ${commits.length} 条提交：</div>`;
+    for (const c of commits) {
+      html += `<div class="commit-item">
+        <span class="commit-hash">${escapeHtml(c.shortHash)}</span>
+        <span class="commit-subject">${escapeHtml(c.subject)}</span>
+        <span class="commit-meta">${escapeHtml(c.author)} · ${escapeHtml(c.date)}</span>
+        <span class="commit-actions">
+          <button class="btn btn-sm" data-set-base="${escapeHtml(c.shortHash)}">设为 Base</button>
+          <button class="btn btn-sm" data-set-target="${escapeHtml(c.shortHash)}">设为 Target</button>
+        </span>
+      </div>`;
+    }
+    html += '</div>';
+    $('diffContainer').innerHTML = html;
+    $('diffContainer').querySelectorAll('[data-set-base]').forEach((btn) => {
+      btn.onclick = () => {
+        setTab('files');
+        setRefValue('base', btn.dataset.setBase);
+      };
+    });
+    $('diffContainer').querySelectorAll('[data-set-target]').forEach((btn) => {
+      btn.onclick = () => {
+        setTab('files');
+        setRefValue('target', btn.dataset.setTarget);
+      };
+    });
+  }
+
+  function setTab(tab) {
+    state.activeTab = tab;
+    $('tabFiles').classList.toggle('active', tab === 'files');
+    $('tabCommits').classList.toggle('active', tab === 'commits');
+    if (tab === 'commits') {
+      renderCommits();
+    } else if (state.selectedFile) {
+      selectFile(state.selectedFile);
+    } else {
+      const first = getFilteredFiles()[0];
+      if (first) selectFile(first);
+    }
+  }
+
+  async function copyText(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`已复制${label}`);
+    } catch {
+      showToast('复制失败，请手动复制');
+    }
+  }
+
+  // Browse modal
+  async function openBrowse(dir) {
+    $('browseModal').classList.add('open');
+    const lastBrowse = localStorage.getItem(STORAGE_LAST_BROWSE) || '';
+    await loadBrowseDir(dir || $('repoInput').value.trim() || lastBrowse || '');
+  }
+
+  async function loadBrowseDir(dir) {
+    const listEl = $('browseList');
+    listEl.innerHTML = '<div class="stat-muted" style="padding:12px;">读取中...</div>';
+    try {
+      const data = await api(`/api/browse?dir=${encodeURIComponent(dir || '')}`);
+      state.browseCurrent = data.current;
+      state.browseParent = data.parent;
+      try { localStorage.setItem(STORAGE_LAST_BROWSE, data.current); } catch {}
+      $('browsePathInput').value = data.current;
+      $('browseUpBtn').disabled = !data.parent;
+      $('browseStatus').textContent = data.currentIsRepo ? '✓ 当前目录在 Git 仓库内' : '请选择一个 Git 仓库目录';
+
+      listEl.innerHTML = '';
+      if (!data.dirs.length) {
+        listEl.innerHTML = '<div class="stat-muted" style="padding:12px;">该目录下没有子文件夹</div>';
+        return;
+      }
+      for (const d of data.dirs) {
+        const row = document.createElement('div');
+        row.className = 'browse-item';
+        row.innerHTML = `<span>${d.isRepo ? '📦' : '📁'}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(d.name)}</span>${d.isRepo ? '<span class="repo-tag">Git</span>' : ''}`;
+        row.onclick = () => loadBrowseDir(d.path);
+        row.ondblclick = () => {
+          $('browseModal').classList.remove('open');
+          loadRepo(d.path);
+        };
+        listEl.appendChild(row);
+      }
+    } catch (err) {
+      listEl.innerHTML = `<div class="alert">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Theme
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(STORAGE_THEME, theme);
+  }
+
+  // Sidebar resize
+  function setupResizer() {
+    const resizer = $('resizer');
+    const sidebar = $('sidebar');
+    let dragging = false;
+    resizer.addEventListener('mousedown', (e) => {
+      dragging = true;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const w = Math.min(560, Math.max(200, e.clientX));
+      sidebar.style.width = `${w}px`;
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+  }
+
+  // Level-by-level subpath picker
+  function setSubpath(nextPath) {
+    const cleaned = (nextPath || '').trim().replace(/^[./\\]+/, '').replace(/\\+/g, '/').replace(/\/+$/, '');
+    state.subpath = cleaned;
+    $('subpathInput').value = cleaned;
+    if (state.repo && cleaned) {
+      saveRecentSubpath(state.repo.root, cleaned);
+    }
+    renderSubpathCrumbs();
+    renderRecentSubpaths();
+    saveLastSession();
+    closeDirDropdown();
+    if (state.repo && $('baseSelect').value && $('targetSelect').value) {
+      runCompare();
+    }
+  }
+
+  function renderSubpathCrumbs() {
+    const wrap = $('subpathCrumbs');
+    const clearBtn = $('subpathClearBtn');
+    if (!state.repo) {
+      wrap.innerHTML = '<span class="stat-muted" style="font-size:11px;">加载仓库后可逐级选择子目录</span>';
+      clearBtn.style.display = 'none';
+      return;
+    }
+
+    const parts = state.subpath ? state.subpath.split('/').filter(Boolean) : [];
+    clearBtn.style.display = parts.length ? 'inline-flex' : 'none';
+    wrap.innerHTML = '';
+
+    // Root crumb
+    const rootBtn = document.createElement('button');
+    rootBtn.className = 'crumb-btn' + (parts.length === 0 ? ' active' : '');
+    rootBtn.textContent = `${state.repo.name} (根)`;
+    rootBtn.title = '点击回到仓库根目录（查看全部文件）';
+    rootBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (parts.length > 0) setSubpath('');
+      else openDirDropdown(rootBtn, '', '');
+    };
+    wrap.appendChild(rootBtn);
+
+    // Each selected level
+    let acc = '';
+    parts.forEach((seg, idx) => {
+      const parentDir = acc;
+      acc = acc ? `${acc}/${seg}` : seg;
+      const fullAtIdx = acc;
+
+      const sep = document.createElement('span');
+      sep.className = 'crumb-sep';
+      sep.textContent = '›';
+      wrap.appendChild(sep);
+
+      const segBtn = document.createElement('button');
+      segBtn.className = 'crumb-btn' + (idx === parts.length - 1 ? ' active' : '');
+      segBtn.innerHTML = `<span>${escapeHtml(seg)}</span><span style="opacity:.6;font-size:10px;">▾</span>`;
+      segBtn.title = `点击切换「${parentDir || '根目录'}」下的其他子目录`;
+      segBtn.onclick = (e) => {
+        e.stopPropagation();
+        openDirDropdown(segBtn, parentDir, seg);
+      };
+      wrap.appendChild(segBtn);
+
+      // Right-click or double-click jumps straight to this intermediate folder
+      segBtn.ondblclick = (e) => {
+        e.stopPropagation();
+        setSubpath(fullAtIdx);
+      };
+    });
+
+    // Next level button
+    const nextSep = document.createElement('span');
+    nextSep.className = 'crumb-sep';
+    nextSep.textContent = '›';
+    wrap.appendChild(nextSep);
+
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'crumb-btn next-btn';
+    nextBtn.textContent = '+ 选择下级 ▾';
+    nextBtn.title = `在「${state.subpath || '根目录'}」下选择子目录`;
+    nextBtn.onclick = (e) => {
+      e.stopPropagation();
+      openDirDropdown(nextBtn, state.subpath, '');
+    };
+    wrap.appendChild(nextBtn);
+  }
+
+  function closeDirDropdown() {
+    state.dirDropdownOpen = false;
+    $('dirDropdown').classList.remove('open');
+  }
+
+  function renderDirDropdownList() {
+    const listEl = $('dirDropdownList');
+    const q = $('dirDropdownSearch').value.trim().toLowerCase();
+    const onlyChanged = $('dirOnlyChanged').checked;
+
+    const items = state.dirDropdownItems.filter((d) => {
+      if (onlyChanged && !d.changeCount) return false;
+      if (q && !d.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    listEl.innerHTML = '';
+
+    // Allow jumping directly to parent directory if inside a subfolder
+    if (!q && state.dirDropdownCurrentName) {
+      const stayBtn = document.createElement('div');
+      stayBtn.className = 'dir-opt';
+      stayBtn.style.color = 'var(--text-muted)';
+      stayBtn.style.borderBottom = '1px solid var(--border)';
+      stayBtn.style.borderRadius = '0';
+      stayBtn.style.marginBottom = '3px';
+      stayBtn.innerHTML = `<span>↩</span><span class="dir-opt-name">停留在上一级 (${escapeHtml(state.dirDropdownParent || '根目录')})</span>`;
+      stayBtn.onclick = () => setSubpath(state.dirDropdownParent);
+      listEl.appendChild(stayBtn);
+    }
+
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'stat-muted';
+      empty.style.padding = '12px 10px';
+      empty.style.textAlign = 'center';
+      empty.textContent = state.dirDropdownItems.length ? '无匹配子目录' : '该目录下没有下级文件夹';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    for (const d of items) {
+      const row = document.createElement('div');
+      row.className = 'dir-opt' + (d.name === state.dirDropdownCurrentName ? ' selected' : '');
+      const pill = d.changeCount > 0 ? `<span class="change-pill" title="包含 ${d.changeCount} 个变更文件">${d.changeCount}</span>` : '';
+      row.innerHTML = `<span>📁</span><span class="dir-opt-name" title="${escapeHtml(d.path)}">${escapeHtml(d.name)}</span>${pill}`;
+      row.onclick = () => setSubpath(d.path);
+      listEl.appendChild(row);
+    }
+  }
+
+  async function openDirDropdown(anchorEl, parentDir, currentName) {
+    if (!state.repo) return;
+    const dd = $('dirDropdown');
+
+    // Toggle off if clicking same anchor while open
+    if (state.dirDropdownOpen && state.dirDropdownParent === parentDir && state.dirDropdownCurrentName === currentName) {
+      closeDirDropdown();
+      return;
+    }
+
+    state.dirDropdownOpen = true;
+    state.dirDropdownParent = parentDir;
+    state.dirDropdownCurrentName = currentName;
+    $('dirDropdownSearch').value = '';
+    $('dirDropdownPath').textContent = parentDir ? `/${parentDir}` : '/';
+    $('dirDropdownList').innerHTML = '<div class="stat-muted" style="padding:12px;">读取子目录...</div>';
+
+    // Position near anchor
+    const rect = anchorEl.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - 292, Math.max(8, rect.left));
+    const top = Math.min(window.innerHeight - 160, rect.bottom + 4);
+    dd.style.left = `${left}px`;
+    dd.style.top = `${top}px`;
+    dd.classList.add('open');
+
+    setTimeout(() => $('dirDropdownSearch').focus(), 20);
+
+    try {
+      const qs = new URLSearchParams({
+        repo: state.repo.root,
+        dir: parentDir || '',
+        base: $('baseSelect').value || '',
+        target: $('targetSelect').value || '',
+        mode: $('modeSelect').value || 'triple',
+        includeWorktree: state.includeWorktree ? '1' : '0',
+      });
+      const data = await api(`/api/repo-dirs?${qs.toString()}`);
+      if (!state.dirDropdownOpen || state.dirDropdownParent !== parentDir) return;
+      state.dirDropdownItems = data.dirs || [];
+      renderDirDropdownList();
+    } catch (err) {
+      $('dirDropdownList').innerHTML = `<div class="alert" style="margin:6px;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Commit picker modal
+  async function openCommitModal(role) {
+    if (!state.repo) return;
+    state.commitModalRole = role;
+    $('commitModalTitle').textContent = role === 'base' ? '选择 Base Commit' : '选择 Target Commit';
+    $('commitInput').value = '';
+    $('commitSearchInput').value = '';
+    $('commitModal').classList.add('open');
+    setTimeout(() => $('commitInput').focus(), 20);
+    await loadCommitPickList();
+  }
+
+  async function loadCommitPickList() {
+    const listEl = $('commitPickList');
+    listEl.innerHTML = '<div class="stat-muted" style="padding:14px;">加载提交记录中...</div>';
+    try {
+      const qs = new URLSearchParams({
+        repo: state.repo.root,
+        ref: $('commitScopeSelect').value || '__ALL__',
+        search: $('commitSearchInput').value.trim(),
+        limit: '80',
+      });
+      const data = await api(`/api/commits?${qs.toString()}`);
+      const commits = data.commits || [];
+      if (!commits.length) {
+        listEl.innerHTML = '<div class="stat-muted" style="padding:14px;text-align:center;">未找到匹配的提交记录</div>';
+        return;
+      }
+      listEl.innerHTML = '';
+      for (const c of commits) {
+        const row = document.createElement('div');
+        row.className = 'commit-pick-row';
+        const refTag = c.refs
+          ? `<span class="commit-pick-ref" title="${escapeHtml(c.refs)}">${escapeHtml(c.refs.split(',')[0].trim())}</span>`
+          : '';
+        row.innerHTML =
+          `<span class="commit-hash">${escapeHtml(c.shortHash)}</span>` +
+          refTag +
+          `<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(c.subject)}</span>` +
+          `<span class="commit-meta">${escapeHtml(c.author)} · ${escapeHtml(c.date)}</span>`;
+        row.onclick = () => {
+          $('commitModal').classList.remove('open');
+          setRefValue(state.commitModalRole, c.shortHash);
+          showToast(`已设为 ${state.commitModalRole === 'base' ? 'Base' : 'Target'}: ${c.shortHash}`);
+        };
+        listEl.appendChild(row);
+      }
+    } catch (err) {
+      listEl.innerHTML = `<div class="alert" style="margin:10px;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Bind events
+  function bindEvents() {
+    $('loadRepoBtn').onclick = () => loadRepo();
+    $('repoInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadRepo();
+    });
+    $('subpathClearBtn').onclick = () => setSubpath('');
+    $('subpathManualBtn').onclick = () => {
+      const inp = $('subpathInput');
+      const showing = inp.style.display !== 'none';
+      if (showing) {
+        inp.style.display = 'none';
+        $('subpathManualBtn').textContent = '手动输入';
+      } else {
+        inp.value = state.subpath;
+        inp.style.display = 'inline-block';
+        $('subpathManualBtn').textContent = '收起';
+        inp.focus();
+        inp.select();
+      }
+    };
+    $('subpathInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.target.style.display = 'none';
+        $('subpathManualBtn').textContent = '手动输入';
+        setSubpath(e.target.value);
+      } else if (e.key === 'Escape') {
+        e.target.style.display = 'none';
+        $('subpathManualBtn').textContent = '手动输入';
+      }
+    });
+    $('dirDropdownSearch').addEventListener('input', renderDirDropdownList);
+    $('dirOnlyChanged').addEventListener('change', renderDirDropdownList);
+    $('dirDropdown').addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => closeDirDropdown());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.dirDropdownOpen) closeDirDropdown();
+    });
+    $('recentSubpathSelect').onchange = (e) => {
+      if (e.target.value) setSubpath(e.target.value);
+    };
+    $('recentSelect').onchange = (e) => {
+      const targetRoot = e.target.value;
+      if (targetRoot) {
+        const item = loadRecent().find((x) => x.root === targetRoot);
+        loadRepo(targetRoot, item?.base || '', item?.target || '', item?.subpath ?? null);
+        e.target.value = '';
+      }
+    };
+    $('baseSelect').onchange = () => {
+      $('compareBtn').disabled = !($('baseSelect').value && $('targetSelect').value);
+      if ($('baseSelect').value && $('targetSelect').value) runCompare();
+    };
+    $('targetSelect').onchange = () => {
+      $('compareBtn').disabled = !($('baseSelect').value && $('targetSelect').value);
+      if ($('baseSelect').value && $('targetSelect').value) runCompare();
+    };
+    $('baseCommitBtn').onclick = () => openCommitModal('base');
+    $('targetCommitBtn').onclick = () => openCommitModal('target');
+    $('commitCloseBtn').onclick = () => $('commitModal').classList.remove('open');
+    $('commitModal').onclick = (e) => {
+      if (e.target === $('commitModal')) $('commitModal').classList.remove('open');
+    };
+    const applyCommitInput = () => {
+      const val = $('commitInput').value.trim();
+      if (!val) return;
+      $('commitModal').classList.remove('open');
+      setRefValue(state.commitModalRole, val);
+    };
+    $('commitUseInputBtn').onclick = applyCommitInput;
+    $('commitInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyCommitInput();
+    });
+    let commitSearchTimer;
+    $('commitSearchInput').addEventListener('input', () => {
+      clearTimeout(commitSearchTimer);
+      commitSearchTimer = setTimeout(loadCommitPickList, 220);
+    });
+    $('commitScopeSelect').onchange = () => loadCommitPickList();
+    $('swapBtn').onclick = () => {
+      const b = $('baseSelect').value;
+      const t = $('targetSelect').value;
+      ensureCustomRefOption($('baseSelect'), t);
+      ensureCustomRefOption($('targetSelect'), b);
+      $('baseSelect').value = t;
+      $('targetSelect').value = b;
+      if (state.repo && b && t) runCompare();
+    };
+    $('modeSelect').onchange = () => { if (state.repo) runCompare(true); };
+    $('wsBtn').onclick = () => {
+      state.ignoreWhitespace = !state.ignoreWhitespace;
+      $('wsBtn').classList.toggle('active', state.ignoreWhitespace);
+      saveLastSession();
+      if (state.repo) runCompare(true);
+    };
+    $('worktreeChk').onchange = (e) => {
+      state.includeWorktree = e.target.checked;
+      $('worktreeLabel').classList.toggle('active', state.includeWorktree);
+      saveLastSession();
+      if (state.repo) runCompare(true);
+    };
+    $('contextSelect').onchange = () => {
+      state.context = Number($('contextSelect').value);
+      if (state.selectedFile) selectFile(state.selectedFile);
+    };
+    $('compareBtn').onclick = () => runCompare();
+    $('refreshBtn').onclick = () => {
+      if (state.repo) loadRepo(state.repo.root, $('baseSelect').value, $('targetSelect').value);
+    };
+    $('themeBtn').onclick = () => {
+      applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    };
+
+    $('tabFiles').onclick = () => setTab('files');
+    $('tabCommits').onclick = () => setTab('commits');
+
+    $('fileSearch').oninput = (e) => {
+      state.search = e.target.value;
+      renderFileList();
+    };
+
+    document.querySelectorAll('.chip[data-status]').forEach((chip) => {
+      chip.onclick = () => {
+        document.querySelectorAll('.chip[data-status]').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        state.statusFilter = chip.dataset.status;
+        renderFileList();
+      };
+    });
+
+    $('viewTreeBtn').onclick = () => {
+      state.listView = 'tree';
+      $('viewTreeBtn').classList.add('active');
+      $('viewFlatBtn').classList.remove('active');
+      renderFileList();
+    };
+    $('viewFlatBtn').onclick = () => {
+      state.listView = 'flat';
+      $('viewFlatBtn').classList.add('active');
+      $('viewTreeBtn').classList.remove('active');
+      renderFileList();
+    };
+
+    $('modeUnifiedBtn').onclick = () => {
+      state.diffView = 'unified';
+      $('modeUnifiedBtn').classList.add('active');
+      $('modeSplitBtn').classList.remove('active');
+      renderDiff();
+    };
+    $('modeSplitBtn').onclick = () => {
+      state.diffView = 'split';
+      $('modeSplitBtn').classList.add('active');
+      $('modeUnifiedBtn').classList.remove('active');
+      renderDiff();
+    };
+
+    $('copyPathBtn').onclick = () => {
+      if (state.selectedFile) copyText(state.selectedFile.path, '文件路径');
+    };
+    $('copyFileDiffBtn').onclick = async () => {
+      if (!state.selectedFile || !state.repo) return;
+      if (state.selectedDiff?.raw) {
+        return copyText(state.selectedDiff.raw, '文件 Diff');
+      }
+      const qs = new URLSearchParams({
+        repo: state.repo.root,
+        base: state.base,
+        target: state.target,
+        mode: state.mode,
+        file: state.selectedFile.path,
+        oldFile: state.selectedFile.oldPath || '',
+        ignoreWhitespace: state.ignoreWhitespace ? '1' : '0',
+        includeWorktree: state.includeWorktree ? '1' : '0',
+        untracked: state.selectedFile.untracked ? '1' : '0',
+      });
+      const res = await fetch(`/api/raw-diff?${qs.toString()}`);
+      copyText(await res.text(), '文件 Diff');
+    };
+    $('copyFullDiffBtn').onclick = async () => {
+      if (!state.repo) return;
+      const qs = new URLSearchParams({
+        repo: state.repo.root,
+        base: state.base,
+        target: state.target,
+        mode: state.mode,
+        subpath: state.subpath,
+        ignoreWhitespace: state.ignoreWhitespace ? '1' : '0',
+        includeWorktree: state.includeWorktree ? '1' : '0',
+      });
+      const res = await fetch(`/api/raw-diff?${qs.toString()}`);
+      copyText(await res.text(), '全部 Diff');
+    };
+
+    // Browse modal
+    $('browseBtn').onclick = () => openBrowse();
+    $('browseCloseBtn').onclick = () => $('browseModal').classList.remove('open');
+    $('browseUpBtn').onclick = () => state.browseParent && loadBrowseDir(state.browseParent);
+    $('browseGoBtn').onclick = () => loadBrowseDir($('browsePathInput').value.trim());
+    $('browsePathInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadBrowseDir($('browsePathInput').value.trim());
+    });
+    $('browseSelectCurrentBtn').onclick = () => {
+      $('browseModal').classList.remove('open');
+      loadRepo(state.browseCurrent);
+    };
+    $('browseModal').onclick = (e) => {
+      if (e.target === $('browseModal')) $('browseModal').classList.remove('open');
+    };
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === '/') {
+        e.preventDefault();
+        $('fileSearch').focus();
+      } else if (e.key === 'j' || e.key === 'k') {
+        const files = getFilteredFiles();
+        if (!files.length) return;
+        const idx = state.selectedFile ? files.findIndex((f) => f.path === state.selectedFile.path) : -1;
+        const nextIdx = e.key === 'j' ? Math.min(files.length - 1, idx + 1) : Math.max(0, idx - 1);
+        if (nextIdx !== idx) selectFile(files[nextIdx]);
+      }
+    });
+  }
+
+  async function init() {
+    applyTheme(localStorage.getItem(STORAGE_THEME) || 'dark');
+    renderRecent();
+    setupResizer();
+    bindEvents();
+
+    try {
+      const info = await api('/api/info');
+      if (info.initialPath) {
+        await loadRepo(info.initialPath, info.initialBase, info.initialTarget);
+      } else {
+        const last = loadLastSession();
+        if (last?.repo) {
+          if (last.mode) {
+            state.mode = last.mode;
+            $('modeSelect').value = last.mode;
+          }
+          if (last.ignoreWhitespace) {
+            state.ignoreWhitespace = true;
+            $('wsBtn').classList.add('active');
+          }
+          if (last.includeWorktree) {
+            state.includeWorktree = true;
+            $('worktreeChk').checked = true;
+            $('worktreeLabel').classList.add('active');
+          }
+          if (last.context) {
+            state.context = Number(last.context);
+            $('contextSelect').value = String(state.context);
+          }
+          await loadRepo(last.repo, last.base || '', last.target || '', last.subpath ?? null);
+        }
+      }
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
