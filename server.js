@@ -39,12 +39,12 @@ function parseArgs(argv) {
     } else if (arg === '--help' || arg === '-h') {
       console.log(
         [
-          `branch-diff-viewer v${pkg.version}`,
-          '轻量零依赖本地 Git 分支差异查看工具',
+          `git-diff-viewer v${pkg.version}`,
+          '轻量零依赖本地 Git 分支与提交差异查看工具',
           '',
           'Usage:',
-          '  branch-diff-viewer [repoOrFolderPath] [baseBranch] [targetBranch] [options]',
-          '  bdv [repoOrFolderPath] [baseBranch] [targetBranch] [options]',
+          '  git-diff-viewer [repoOrFolderPath] [baseBranch] [targetBranch] [options]',
+          '  gdv [repoOrFolderPath] [baseBranch] [targetBranch] [options]',
           '',
           'Options:',
           '  -p, --port <port>   指定监听端口 (默认: 3456，占用时自动切换空闲端口)',
@@ -54,9 +54,9 @@ function parseArgs(argv) {
           '  -h, --help          查看帮助信息',
           '',
           'Examples:',
-          '  npx branch-diff-viewer',
-          '  npx branch-diff-viewer ./src main feat/demo -p 4000',
-          '  bdv /path/to/repo --no-open',
+          '  npx git-diff-viewer',
+          '  npx git-diff-viewer ./src main feat/demo -p 4000',
+          '  gdv /path/to/repo --no-open',
         ].join('\n')
       );
       process.exit(0);
@@ -962,7 +962,7 @@ server.on('error', (err) => {
 server.listen(config.port, '127.0.0.1', () => {
   const addr = server.address();
   const url = `http://127.0.0.1:${addr.port}`;
-  console.log(`\n  Branch Diff Viewer 已启动`);
+  console.log(`\n  Git Diff Viewer 已启动`);
   console.log(`  本地地址: ${url}`);
   if (config.initialPath) {
     console.log(`  初始目录: ${config.initialPath}`);

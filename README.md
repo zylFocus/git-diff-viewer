@@ -1,4 +1,4 @@
-# branch-diff-viewer (`bdv`)
+# git-diff-viewer (`gdv`)
 
 轻量、零依赖的本地 Git 分支差异查看工具。仅使用 Node.js 内置模块与原生单页 HTML，无需安装任何 npm 运行时依赖，支持通过 `npx` 一行命令启动。
 
@@ -14,7 +14,7 @@
 在任意 Git 仓库（或其子目录）下运行：
 
 ```bash
-npx branch-diff-viewer
+npx git-diff-viewer
 ```
 
 默认自动识别当前终端所在目录（如果在 Git 仓库内会自动加载，如果在仓库子目录内会自动预填子目录筛选；如果不在 Git 仓库内则自动恢复上次打开的仓库）。
@@ -22,16 +22,16 @@ npx branch-diff-viewer
 ### 方式二：全局安装
 
 ```bash
-npm install -g branch-diff-viewer
+npm install -g git-diff-viewer
 ```
 
-安装后在任意位置使用 `bdv` 或 `branch-diff-viewer`：
+安装后在任意位置使用 `gdv` 或 `git-diff-viewer`：
 
 ```bash
-bdv
-bdv ./src/components
-bdv /path/to/repo main feat/demo -p 4000
-bdv --no-open
+gdv
+gdv ./src/components
+gdv /path/to/repo main feat/demo -p 4000
+gdv --no-open
 ```
 
 ### 方式三：不发 npm，直接从 Git 仓库运行
@@ -44,8 +44,8 @@ npx git+https://github.com/zylFocus/git-diff-viewer.git
 
 ```
 Usage:
-  branch-diff-viewer [repoOrFolderPath] [baseBranch] [targetBranch] [options]
-  bdv [repoOrFolderPath] [baseBranch] [targetBranch] [options]
+  git-diff-viewer [repoOrFolderPath] [baseBranch] [targetBranch] [options]
+  gdv [repoOrFolderPath] [baseBranch] [targetBranch] [options]
 
 Options:
   -p, --port <port>   指定监听端口 (默认: 3456，占用时自动切换空闲端口)

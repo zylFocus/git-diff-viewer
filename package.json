@@ -1,11 +1,11 @@
 {
-  "name": "branch-diff-viewer",
+  "name": "git-diff-viewer",
   "version": "1.0.0",
   "description": "Zero-dependency local Git branch diff viewer with level-by-level folder picker and worktree diff support",
   "main": "server.js",
   "bin": {
-    "branch-diff-viewer": "./server.js",
-    "bdv": "./server.js"
+    "git-diff-viewer": "./server.js",
+    "gdv": "./server.js"
   },
   "files": [
     "server.js",
